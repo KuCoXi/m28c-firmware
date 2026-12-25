@@ -20,11 +20,13 @@ jobs:
           echo 'src-git qmodem https://github.com/FUjr/QModem.git;main' >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
-      - name: Add theme packages (Vantage, MaoFan)
+          ./scripts/feeds install -a -f -p qmodem
+      - name: Add theme packages (Argon, Vantage, MaoFan)
         run: |
-          git clone --depth 1 https://github.com/anothaDev/luci-theme-vantage.git /tmp/vantage
-          mkdir -p openwrt/package/vantage
-          cp -r /tmp/vantage/luci-theme-vantage /tmp/vantage/luci-app-vantage openwrt/package/vantage/
+          rm -rf openwrt/package/feeds/luci/luci-theme-argon
+          mkdir -p openwrt/package/custom-themes
+          git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git openwrt/package/custom-themes/luci-theme-argon
+          git clone --depth 1 https://github.com/anothaDev/luci-theme-vantage.git openwrt/package/custom-themes/vantage
           git clone --depth 1 https://github.com/huladabang/luci-theme-maofan.git /tmp/maofan
           mkdir -p openwrt/package/maofan
           cp -r /tmp/maofan/packages/luci-theme-maofan /tmp/maofan/packages/luci-app-maofan /tmp/maofan/packages/maofan-data /tmp/maofan/packages/maofan-stun openwrt/package/maofan/
@@ -32,7 +34,9 @@ jobs:
         run: |
           cp m28c.config openwrt/.config
           cd openwrt && make defconfig
-          grep -E 'CONFIG_PACKAGE_(luci-theme-argon|luci-theme-vantage|luci-app-vantage|luci-theme-maofan|luci-app-maofan|kmod-tun|zerotier|luci-app-zerotier)=y' .config
+          grep -E 'CONFIG_PACKAGE_(luci-theme-argon|luci-theme-vantage|luci-app-vantage|luci-theme-maofan|luci-app-maofan|kmod-tun|zerotier|luci-app-zerotier|kmod-aic8800-sdio|kmod-qmi_wwan_q|dockerd)=y' .config
+          grep -Fx 'CONFIG_TARGET_ROOTFS_PARTSIZE=512' .config
+          grep -Fx 'CONFIG_TARGET_KERNEL_PARTSIZE=64' .config
       - name: Cache downloads
         uses: actions/cache@v4
         with:
@@ -70,7 +74,9 @@ jobs:
           notes=$(printf '%s\n' \
             'ImmortalWrt 25.12 for Widora MangoPi M28C.' \
             '' \
-            'Built in: QModem, dockerd, luci-app-dockerman, ttyd, luci-app-ttyd, luci-theme-argon, luci-theme-vantage, luci-app-vantage, luci-theme-maofan, luci-app-maofan, kmod-tun, zerotier, luci-app-zerotier.' \
+            'Built in: QModem (qmi_wwan_q), aic8800 Wi-Fi, dockerd, ttyd, Argon, Vantage, MaoFan, kmod-tun, zerotier. Rootfs partsize 512MiB, kernel 64MiB.' \
+            '' \
+            'WARNING: partition layout changed (64+512MiB). Sysupgrade rewrites GPT; custom p3/p4 (docker/extroot) will be lost. Back up docker data first.' \
             '' \
             'Upgrade: upload the sysupgrade image in LuCI System -> Backup / Flash Firmware and keep settings.' \
             '' \
