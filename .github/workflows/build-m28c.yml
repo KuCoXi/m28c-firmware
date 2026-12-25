@@ -50,3 +50,24 @@ jobs:
           path: |
             openwrt/bin/targets/rockchip/armv8/*mangopi-m28c*
             openwrt/bin/targets/rockchip/armv8/sha256sums
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd openwrt/bin/targets/rockchip/armv8
+          sysupgrade=$(ls *-squashfs-sysupgrade.img.gz)
+          tag="v25.12-$(date -u +%Y%m%d)-${{ github.run_number }}.${{ github.run_attempt }}"
+          notes=$(printf '%s\n' \
+            'ImmortalWrt 25.12 for Widora MangoPi M28C.' \
+            '' \
+            'Built in: QModem, dockerd, luci-app-dockerman, ttyd, luci-app-ttyd.' \
+            '' \
+            'Upgrade: upload the sysupgrade image in LuCI System -> Backup / Flash Firmware and keep settings.' \
+            '' \
+            "Build run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}")
+          gh release create "$tag" "$sysupgrade" sha256sums \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "MangoPi M28C ImmortalWrt 25.12 + QModem + Docker + ttyd ($tag)" \
+            --notes "$notes"

@@ -1,0 +1,54 @@
+name: Publish existing M28C firmware artifact as Release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful build workflow run ID
+        required: true
+        type: string
+      tag:
+        description: Release tag
+        required: true
+        type: string
+      title:
+        description: Release title
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download firmware artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: m28c-immortalwrt-25.12
+          path: firmware
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd firmware
+          sysupgrade=$(ls *-squashfs-sysupgrade.img.gz)
+          notes=$(printf '%s\n' \
+            'ImmortalWrt 25.12 for Widora MangoPi M28C.' \
+            '' \
+            'Built in: QModem, dockerd, luci-app-dockerman, ttyd, luci-app-ttyd.' \
+            '' \
+            'Upgrade: upload the sysupgrade image in LuCI System -> Backup / Flash Firmware and keep settings.' \
+            '' \
+            "Build run: https://github.com/${{ github.repository }}/actions/runs/${{ inputs.run_id }}")
+          if gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "${{ inputs.tag }}" "$sysupgrade" sha256sums \
+              --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "${{ inputs.tag }}" "$sysupgrade" sha256sums \
+              --repo "${{ github.repository }}" \
+              --title "${{ inputs.title }}" \
+              --notes "$notes"
+          fi
