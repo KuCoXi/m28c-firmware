@@ -32,6 +32,8 @@ jobs:
           cp -r /tmp/maofan/packages/luci-theme-maofan /tmp/maofan/packages/luci-app-maofan /tmp/maofan/packages/maofan-data /tmp/maofan/packages/maofan-stun openwrt/package/maofan/
       - name: Apply config
         run: |
+          cp -a files openwrt/files
+          chmod 0755 openwrt/files/etc/uci-defaults/* openwrt/files/etc/hotplug.d/iface/* openwrt/files/etc/hotplug.d/usb/* openwrt/files/etc/board.d/* 2>/dev/null || true
           cp m28c.config openwrt/.config
           cd openwrt && make defconfig
           grep -E 'CONFIG_PACKAGE_(luci-theme-argon|luci-theme-vantage|luci-app-vantage|luci-theme-maofan|luci-app-maofan|kmod-tun|zerotier|luci-app-zerotier|kmod-aic8800-sdio|kmod-qmi_wwan_q|dockerd)=y' .config
