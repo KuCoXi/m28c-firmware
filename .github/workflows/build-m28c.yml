@@ -24,6 +24,12 @@ jobs:
         run: |
           cp m28c.config openwrt/.config
           cd openwrt && make defconfig
+      - name: Cache downloads
+        uses: actions/cache@v4
+        with:
+          path: openwrt/dl
+          key: dl-${{ hashFiles('m28c.config') }}
+          restore-keys: dl-
       - name: Download
         run: |
           cd openwrt
