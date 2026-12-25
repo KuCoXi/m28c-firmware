@@ -30,6 +30,18 @@ jobs:
           git clone --depth 1 https://github.com/huladabang/luci-theme-maofan.git /tmp/maofan
           mkdir -p openwrt/package/maofan
           cp -r /tmp/maofan/packages/luci-theme-maofan /tmp/maofan/packages/luci-app-maofan /tmp/maofan/packages/maofan-data /tmp/maofan/packages/maofan-stun openwrt/package/maofan/
+      - name: Bundle Mihomo Meta core for OpenClash
+        run: |
+          OC_YAML_RB="openwrt/feeds/luci/applications/luci-app-openclash/root/usr/share/openclash/YAML.rb"
+          if [ -f "$OC_YAML_RB" ] && grep -q 'OVERWRITE_NODES = %i\[' "$OC_YAML_RB" && ! grep -q '\bINTEGER\b' "$OC_YAML_RB"; then
+            sed -i 's/LIST LIT LVAR/INTEGER LIST LIT LVAR/' "$OC_YAML_RB"
+          fi
+          MIHOMO_VERSION="$(git ls-remote --tags --sort=-v:refname https://github.com/MetaCubeX/mihomo.git 'v*' | awk -F/ '!/\\^\\{\\}/ && !/alpha|beta|rc/ && !found {print $NF; found=1}')"
+          echo "Mihomo $MIHOMO_VERSION"
+          mkdir -p files/etc/openclash/core
+          curl -fsSL "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/mihomo-linux-arm64-${MIHOMO_VERSION}.gz" | gzip -dc > files/etc/openclash/core/clash_meta
+          chmod 0755 files/etc/openclash/core/clash_meta
+          file files/etc/openclash/core/clash_meta
       - name: Apply config
         run: |
           cp -a files openwrt/files
