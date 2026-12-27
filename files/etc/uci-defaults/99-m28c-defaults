@@ -8,6 +8,10 @@ if [ -f /etc/apk/repositories.d/distfeeds.list ]; then
 	sed -i '/qmodem/d' /etc/apk/repositories.d/distfeeds.list
 fi
 
+# 1b. Auto-partition service: recreates p3 docker + p4 extroot after
+#     sysupgrade wipes them. Runs every boot, no-op when present.
+[ -x /etc/init.d/m28c-autopart ] && /etc/init.d/m28c-autopart enable
+
 # 2. One-time defaults (skipped when upgrading with preserved config).
 if [ "$(uci -q get system.@system[0]._m28c_init)" != "1" ]; then
 	# Default LAN address
