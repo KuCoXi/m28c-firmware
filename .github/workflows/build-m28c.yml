@@ -30,6 +30,28 @@ jobs:
           git clone --depth 1 https://github.com/huladabang/luci-theme-maofan.git /tmp/maofan
           mkdir -p openwrt/package/maofan
           cp -r /tmp/maofan/packages/luci-theme-maofan /tmp/maofan/packages/luci-app-maofan /tmp/maofan/packages/maofan-data /tmp/maofan/packages/maofan-stun openwrt/package/maofan/
+      - name: Add extra app packages (DDNSTO, FastNet, homebox)
+        run: |
+          mkdir -p openwrt/package/custom-extra
+          git clone --depth 1 https://github.com/linkease/nas-packages.git /tmp/nas
+          git clone --depth 1 https://github.com/linkease/nas-packages-luci.git /tmp/nasluci
+          git clone --depth 1 https://github.com/linkease/istoreos-app-hub.git /tmp/hub
+          cp -r /tmp/nas/network/services/ddnsto openwrt/package/custom-extra/
+          cp -r /tmp/nasluci/luci/luci-app-ddnsto openwrt/package/custom-extra/
+          cp -r /tmp/hub/apps/fastnet/fastnet /tmp/hub/apps/fastnet/luci-app-fastnet openwrt/package/custom-extra/
+          # dockerman: drop broken docker-compose dependency
+          sed -i '/+docker-compose/d' openwrt/feeds/luci/applications/luci-app-dockerman/Makefile
+          grep -A4 LUCI_DEPENDS openwrt/feeds/luci/applications/luci-app-dockerman/Makefile
+          # homebox prebuilt arm64-musl binary (port 3300)
+          HB_VER="$(curl -fsSL https://api.github.com/repos/XGHeaven/homebox/releases/latest | grep -o '"tag_name": "[^"]*"' | cut -d'"' -f4)"
+          echo "homebox $HB_VER"
+          mkdir -p files/usr/bin /tmp/homebox
+          curl -fsSL "https://github.com/XGHeaven/homebox/releases/download/${HB_VER}/homebox-linux-arm64-musl.tar.gz" | tar -xz -C /tmp/homebox
+          find /tmp/homebox -type f | head
+          HB_BIN="$(find /tmp/homebox -type f -name 'homebox*' | head -1)"
+          cp "$HB_BIN" files/usr/bin/homebox
+          chmod 0755 files/usr/bin/homebox
+          file files/usr/bin/homebox
       - name: Bundle Mihomo Meta core for OpenClash
         run: |
           OC_YAML_RB="openwrt/feeds/luci/applications/luci-app-openclash/root/usr/share/openclash/YAML.rb"
@@ -45,10 +67,13 @@ jobs:
       - name: Apply config
         run: |
           cp -a files openwrt/files
-          chmod 0755 openwrt/files/etc/uci-defaults/* openwrt/files/etc/hotplug.d/iface/* openwrt/files/etc/hotplug.d/usb/* openwrt/files/etc/board.d/* 2>/dev/null || true
+          chmod 0755 openwrt/files/etc/uci-defaults/* openwrt/files/etc/hotplug.d/iface/* openwrt/files/etc/hotplug.d/usb/* openwrt/files/etc/board.d/* openwrt/files/etc/init.d/* 2>/dev/null || true
           cp m28c.config openwrt/.config
           cd openwrt && make defconfig
-          grep -E 'CONFIG_PACKAGE_(luci-theme-argon|luci-theme-vantage|luci-app-vantage|luci-theme-maofan|luci-app-maofan|kmod-tun|zerotier|luci-app-zerotier|kmod-aic8800-sdio|kmod-qmi_wwan_q|dockerd)=y' .config
+          for p in luci-theme-maofan luci-app-maofan kmod-tun zerotier luci-app-zerotier dockerd docker luci-app-dockerman luci-app-diskman ddnsto luci-app-ddnsto fastnet luci-app-fastnet; do
+            grep -Fx "CONFIG_PACKAGE_${p}=y" .config || { echo "MISSING package $p after defconfig"; exit 1; }
+          done
+          ls -lh files/usr/bin/homebox
           grep -Fx 'CONFIG_TARGET_ROOTFS_PARTSIZE=512' .config
           grep -Fx 'CONFIG_TARGET_KERNEL_PARTSIZE=64' .config
       - name: Cache downloads
@@ -88,7 +113,7 @@ jobs:
           notes=$(printf '%s\n' \
             'ImmortalWrt 25.12 for Widora MangoPi M28C.' \
             '' \
-            'Built in: QModem (qmi_wwan_q), aic8800 Wi-Fi, dockerd, ttyd, Argon, Vantage, MaoFan, kmod-tun, zerotier. Rootfs partsize 512MiB, kernel 64MiB.' \
+            'Built in: QModem (qmi_wwan_q), aic8800 Wi-Fi, Docker+dockerman, ttyd, Argon, Vantage, MaoFan (default), ZeroTier, DDNSTO, FastNet, diskman, homebox (:3300). Default LAN 192.168.123.1, empty root password, open 2.4GHz Wi-Fi MangoPi-M28C. Rootfs partsize 512MiB, kernel 64MiB.' \
             '' \
             'WARNING: partition layout changed (64+512MiB). Sysupgrade rewrites GPT; custom p3/p4 (docker/extroot) will be lost. Back up docker data first.' \
             '' \
