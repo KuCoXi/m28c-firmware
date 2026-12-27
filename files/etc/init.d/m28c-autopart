@@ -1,0 +1,136 @@
+#!/bin/sh /etc/rc.common
+# MangoPi M28C: auto-create p3 (docker, /opt/docker) + p4 (extroot, /overlay)
+# on the TF card when they are missing (first flash, or after sysupgrade
+# rewrote the GPT and wiped them). Idempotent: existing partitions are
+# never formatted; only newly created ones are.
+START=20
+STOP=90
+
+ATTEMPT_FILE=/etc/m28c-autopart.attempts
+log() { logger -t m28c-autopart "$*"; echo "m28c-autopart: $*"; }
+
+find_disk() {
+	for d in mmcblk1 mmcblk0; do
+		[ -b "/dev/${d}p1" ] && [ -b "/dev/${d}p2" ] && [ -d "/sys/block/$d" ] || continue
+		# boot disk: p2 is overlay/root, or it is the only mmc with p1+p2
+		if grep -q "^/dev/${d}p2 " /proc/mounts || [ "$d" = mmcblk1 ]; then
+			echo "$d"; return 0
+		fi
+	done
+	return 1
+}
+
+overlay_on() { # $1 = device path
+	grep -q "^$1 /overlay " /proc/mounts
+}
+
+set_fstab() { # $1 docker uuid, $2 extroot uuid
+	# drop existing mounts for our targets
+	for s in $(uci -q show fstab | sed -n "s/^fstab\.\([^.]*\)=mount/\1/p"); do
+		t=$(uci -q get "fstab.$s.target")
+		[ "$t" = "/overlay" ] || [ "$t" = "/opt/docker" ] && uci -q delete "fstab.$s"
+	done
+	uci -q add fstab mount >/dev/null
+	uci -q set fstab.@mount[-1].uuid="$1"
+	uci -q set fstab.@mount[-1].target='/opt/docker'
+	uci -q set fstab.@mount[-1].enabled='1'
+	uci -q add fstab mount >/dev/null
+	uci -q set fstab.@mount[-1].uuid="$2"
+	uci -q set fstab.@mount[-1].target='/overlay'
+	uci -q set fstab.@mount[-1].enabled='1'
+	uci -q commit fstab
+	if uci -q get dockerd.@globals[0] >/dev/null 2>&1; then
+		uci -q set dockerd.@globals[0].data_root='/opt/docker'
+		uci -q commit dockerd
+	fi
+}
+
+copy_overlay_and_reboot() { # $1 = p4 device
+	attempts=0
+	[ -f "$ATTEMPT_FILE" ] && attempts=$(cat "$ATTEMPT_FILE" 2>/dev/null)
+	case "$attempts" in ''|*[!0-9]*) attempts=0;; esac
+	if [ "$attempts" -ge 2 ]; then
+		log "extroot did not take after $attempts attempts, not rebooting again"
+		return 1
+	fi
+	echo $((attempts + 1)) > "$ATTEMPT_FILE"
+	mkdir -p /mnt/m28c-extroot
+	mount -t ext4 "$1" /mnt/m28c-extroot || { log "mount $1 failed"; return 1; }
+	cp -a /overlay/. /mnt/m28c-extroot/ 2>/dev/null
+	sync
+	umount /mnt/m28c-extroot
+	log "extroot ready on $1, rebooting"
+	sync
+	reboot
+}
+
+start() {
+	disk=$(find_disk) || { log "no boot mmc found"; return 0; }
+	p3="/dev/${disk}p3"; p4="/dev/${disk}p4"
+
+	if overlay_on "$p4"; then
+		rm -f "$ATTEMPT_FILE"
+		mkdir -p /opt/docker
+		grep -q "^$p3 /opt/docker " /proc/mounts || mount -t ext4 "$p3" /opt/docker 2>/dev/null
+		return 0
+	fi
+
+	if [ -b "$p3" ] && [ -b "$p4" ]; then
+		# partitions exist (e.g. fstab lost): only adopt ext4 docker/extroot
+		l3=$(blkid -s LABEL -o value "$p3" 2>/dev/null)
+		l4=$(blkid -s LABEL -o value "$p4" 2>/dev/null)
+		if [ "$l3" = docker ] && [ "$l4" = extroot ]; then
+			u3=$(blkid -s UUID -o value "$p3"); u4=$(blkid -s UUID -o value "$p4")
+			[ -n "$u3" ] && [ -n "$u4" ] || return 0
+			set_fstab "$u3" "$u4"
+			mkdir -p /opt/docker
+			grep -q "^$p3 /opt/docker " /proc/mounts || mount -t ext4 "$p3" /opt/docker
+			copy_overlay_and_reboot "$p4"
+		else
+			log "p3/p4 exist but labels are '$l3'/'$l4', leaving them alone"
+		fi
+		return 0
+	fi
+
+	if [ -b "$p3" ] || [ -b "$p4" ]; then
+		log "only one of p3/p4 exists, leaving disk alone"
+		return 0
+	fi
+
+	command -v parted >/dev/null && command -v mkfs.ext4 >/dev/null || {
+		log "parted/mkfs.ext4 missing"; return 0; }
+
+	total=$(cat "/sys/block/$disk/size")
+	p2start=$(cat "/sys/block/$disk/${disk}p2/start")
+	p2size=$(cat "/sys/block/$disk/${disk}p2/size")
+	start=$((p2start + p2size))
+	start=$(( (start + 2047) / 2048 * 2048 ))
+	last=$((total - 34))
+	remain=$((last - start + 1))
+	if [ "$remain" -lt 8388608 ]; then
+		log "only $remain sectors free (<4GiB), skipping"
+		return 0
+	fi
+	p3size=$((remain / 2 / 2048 * 2048))
+	p3end=$((start + p3size - 1))
+	p4start=$((p3end + 1))
+
+	log "creating p3 docker ${start}-${p3end}, p4 extroot ${p4start}-${last} on $disk"
+	parted -s "/dev/$disk" mkpart primary ext4 "${start}s" "${p3end}s" || return 0
+	parted -s "/dev/$disk" mkpart primary ext4 "${p4start}s" "${last}s" || return 0
+	parted -s "/dev/$disk" name 3 docker 2>/dev/null
+	parted -s "/dev/$disk" name 4 extroot 2>/dev/null
+	partprobe "/dev/$disk" 2>/dev/null || blockdev --rereadpt "/dev/$disk" 2>/dev/null
+	for i in 1 2 3 4 5; do [ -b "$p3" ] && [ -b "$p4" ] && break; sleep 1; done
+	[ -b "$p3" ] && [ -b "$p4" ] || { log "partition nodes did not appear"; return 0; }
+
+	mkfs.ext4 -F -q -L docker "$p3" || { log "mkfs p3 failed"; return 0; }
+	mkfs.ext4 -F -q -L extroot "$p4" || { log "mkfs p4 failed"; return 0; }
+	u3=$(blkid -s UUID -o value "$p3"); u4=$(blkid -s UUID -o value "$p4")
+	[ -n "$u3" ] && [ -n "$u4" ] || { log "no UUIDs"; return 0; }
+	set_fstab "$u3" "$u4"
+	mkdir -p /opt/docker
+	mount -t ext4 "$p3" /opt/docker
+	log "p3 docker $u3, p4 extroot $u4"
+	copy_overlay_and_reboot "$p4"
+}
