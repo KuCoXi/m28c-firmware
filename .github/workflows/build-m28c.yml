@@ -122,7 +122,7 @@ jobs:
             '' \
             'Built in: QModem (qmi_wwan_q), aic8800 Wi-Fi, Docker+dockerman, ttyd, Argon, Vantage, MaoFan (default), ZeroTier, DDNSTO, FastNet, diskman, homebox (:3300). Default LAN 192.168.123.1, empty root password, open 2.4GHz Wi-Fi MangoPi-M28C. Rootfs partsize 512MiB, kernel 64MiB.' \
             '' \
-            'WARNING: partition layout changed (64+512MiB). Sysupgrade rewrites GPT; custom p3/p4 (docker/extroot) will be lost. Back up docker data first.' \
+            'Auto-partition: first boot creates p3 docker (/opt/docker) + p4 extroot (/overlay) splitting free TF space, copies overlay and reboots once. Sysupgrade rewrites GPT and wipes p3/p4 data, but partitions/fstab/extroot are auto-recreated on next boot. Back up docker data before upgrading.' \
             '' \
             'Upgrade: upload the sysupgrade image in LuCI System -> Backup / Flash Firmware and keep settings.' \
             '' \
