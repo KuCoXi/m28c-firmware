@@ -15,6 +15,6 @@ board_config_update
 ucidef_set_hostname "M28C"
 ucidef_set_timezone "CST-8"
 ucidef_set_country "CN"
-ucidef_set_wireless "all" "MangoPi-M28C" "psk2+ccmp" "12345678"
+ucidef_set_wireless "all" "MangoPi-M28C" "none" ""
 
 board_config_flush
