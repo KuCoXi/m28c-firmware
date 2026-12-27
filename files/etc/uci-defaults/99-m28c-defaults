@@ -10,9 +10,32 @@ fi
 
 # 2. One-time defaults (skipped when upgrading with preserved config).
 if [ "$(uci -q get system.@system[0]._m28c_init)" != "1" ]; then
-	# Set LuCI defaults: Chinese UI + Argon theme
+	# Default LAN address
+	uci -q set network.lan.ipaddr='192.168.123.1'
+	uci -q set network.lan.netmask='255.255.255.0'
+
+	# Empty root password by default
+	passwd -d root >/dev/null 2>&1
+
+	# Open 2.4GHz Wi-Fi, no password
+	for iface in $(uci -q show wireless | sed -n "s/^\(wireless\.[^.]*\)=wifi-iface/\1/p"); do
+		uci -q set ${iface}.ssid='MangoPi-M28C'
+		uci -q set ${iface}.encryption='none'
+		uci -q delete ${iface}.key
+		uci -q set ${iface}.disabled='0'
+	done
+	for radio in $(uci -q show wireless | sed -n "s/^\(wireless\.[^.]*\)=wifi-device/\1/p"); do
+		uci -q set ${radio}.disabled='0'
+	done
+
+	# homebox speed test on :3300
+	[ -x /etc/init.d/homebox ] && /etc/init.d/homebox enable
+
+	# Set LuCI defaults: Chinese UI + MaoFan theme
 	uci -q set luci.main.lang='zh_cn'
-	if [ -d /www/luci-static/argon ]; then
+	if [ -d /www/luci-static/maofan ]; then
+		uci -q set luci.main.mediaurlbase='/luci-static/maofan'
+	elif [ -d /www/luci-static/argon ]; then
 		uci -q set luci.main.mediaurlbase='/luci-static/argon'
 	fi
 
