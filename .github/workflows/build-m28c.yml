@@ -39,6 +39,13 @@ jobs:
           cp -r /tmp/nas/network/services/ddnsto openwrt/package/custom-extra/
           cp -r /tmp/nasluci/luci/luci-app-ddnsto openwrt/package/custom-extra/
           cp -r /tmp/hub/apps/fastnet/fastnet /tmp/hub/apps/fastnet/luci-app-fastnet openwrt/package/custom-extra/
+          # fastnet 0.7.2 binary URL is dead; use 0.8.10 from koolcenter
+          FN=openwrt/package/custom-extra/fastnet/Makefile
+          sed -i 's/PKG_SOURCE_DATE:=.*/PKG_SOURCE_DATE:=0.8.10/' $FN
+          sed -i 's|PKG_SOURCE_URL:=.*|PKG_SOURCE_URL:=https://fw20.koolcenter.com/binary/fastnet/|' $FN
+          sed -i 's/PKG_HASH:=.*/PKG_HASH:=7201986d9b01b83ba6eb3fd0080916caf31a01fb26a0fcc216c53a6e6297b8ba/' $FN
+          sed -i 's|fastnet.$(PKG_ARCH_FASTNET)|FastNet.$(PKG_ARCH_FASTNET)|' $FN
+          grep -E 'PKG_SOURCE_DATE|PKG_SOURCE_URL|PKG_HASH|FastNet' $FN
           # dockerman: drop broken docker-compose dependency
           sed -i '/+docker-compose/d' openwrt/feeds/luci/applications/luci-app-dockerman/Makefile
           grep -A4 LUCI_DEPENDS openwrt/feeds/luci/applications/luci-app-dockerman/Makefile
