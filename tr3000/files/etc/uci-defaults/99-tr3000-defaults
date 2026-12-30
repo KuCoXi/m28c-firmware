@@ -1,0 +1,77 @@
+#!/bin/sh
+# Cudy TR3000 v1 首次启动默认：精简旁路由模式
+# 两个网口桥接成一台交换机，br-lan 固定 192.168.123.99/24，
+# 网关/DNS 指向级 192.168.123.1（M28C）；不发 DHCP、不做 NAT、无 WiFi。
+# 模组只收短信，Server酱转发微信。
+
+# 去掉无远程 apk 索引的编译期 feed，避免 apk update 404
+if [ -f /etc/apk/repositories.d/distfeeds.list ]; then
+	sed -i '/qmodem/d; /nas/d' /etc/apk/repositories.d/distfeeds.list
+fi
+
+if [ "$(uci -q get system.@system[0]._tr3000_init)" != "1" ]; then
+	uci -q set system.@system[0].hostname='TR3000'
+
+	# root 空密码
+	passwd -d root >/dev/null 2>&1
+
+	# 旁路由：WAN 口并入 br-lan 当交换机口，删掉 wan/wan6 接口
+	for dev in $(uci -q show network | sed -n "s/^\(network\.[^.]*\)\.name='br-lan'/\1/p"); do
+		uci -q delete ${dev}.ports
+		uci -q add_list ${dev}.ports='eth0'
+		uci -q add_list ${dev}.ports='eth1'
+	done
+	uci -q delete network.wan
+	uci -q delete network.wan6
+
+	# br-lan 固定静态地址 192.168.123.99/24（Torres 指定），
+	# 网关和 DNS 指向级路由器 192.168.123.1（M28C），
+	# DDNSTO/短信转发走这个地址出网
+	uci -q set network.lan.proto='static'
+	uci -q set network.lan.ipaddr='192.168.123.99'
+	uci -q set network.lan.netmask='255.255.255.0'
+	uci -q set network.lan.gateway='192.168.123.1'
+	uci -q delete network.lan.dns
+	uci -q add_list network.lan.dns='192.168.123.1'
+	uci -q delete network.lan.hostname
+
+	# DHCP 服务器关（旁路由不发地址）；dnsmasq/odhcpd 已不编入，这里兜底
+	uci -q set dhcp.lan.ignore='1'
+	uci -q delete dhcp.wan
+	uci -q set dhcp.odhcpd.maindhcp='0'
+
+	# WiFi 无驱动已去掉；若生成了 wireless 配置，兜底全部禁用
+	for radio in $(uci -q show wireless 2>/dev/null | sed -n "s/^\(wireless\.[^.]*\)=wifi-device/\1/p"); do
+		uci -q set ${radio}.disabled='1'
+	done
+	for iface in $(uci -q show wireless 2>/dev/null | sed -n "s/^\(wireless\.[^.]*\)=wifi-iface/\1/p"); do
+		uci -q set ${iface}.disabled='1'
+	done
+
+	# LuCI 中文 + bootstrap 主题
+	uci -q set luci.main.lang='zh_cn'
+	uci -q set luci.main.mediaurlbase='/luci-static/bootstrap'
+
+	# QModem：模组只做管理/收短信，全局关拨号，关 PCIe 扫描，
+	# 不自动建蜂窝上网接口、不抢默认路由
+	if uci -q get qmodem.main >/dev/null 2>&1; then
+		uci -q set qmodem.main.enable_dial='0'
+		uci -q set qmodem.main.enable_usb_scan='1'
+		uci -q set qmodem.main.enable_pcie_scan='0'
+		uci -q set qmodem.main.try_preset_usb='0'
+		uci -q set qmodem.main.try_preset_pcie='0'
+		for sec in $(uci -q show qmodem | sed -n "s/^qmodem\.\([^.]*\)=modem-device/\1/p"); do
+			uci -q set qmodem.${sec}.enable_dial='0'
+		done
+	fi
+
+	# 短信转发默认启用（Server酱实例已预置，SendKey 留空 LuCI 里填）
+	if uci -q get sms_forwarder.sms_forward >/dev/null 2>&1; then
+		uci -q set sms_forwarder.sms_forward.enable='1'
+	fi
+
+	uci -q set system.@system[0]._tr3000_init='1'
+	uci commit
+fi
+
+exit 0

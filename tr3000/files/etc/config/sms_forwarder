@@ -1,0 +1,15 @@
+# 短信转发预置：模组只收短信，Server酱转发微信
+# SendKey 留空，刷完在 LuCI -> QModem -> SMS Forwarder 里点实例 Configure 填 Token
+# modem_cfg 是 QModem 模组段名，TR3000 单 USB 口一般为 1_1；
+# 若 LuCI 下拉里模组段名不同，在页面里改选实际模组即可
+
+config sms_forward 'sms_forward'
+	option enable '1'
+	option log_level 'info'
+
+config sms_forward_instance
+	option enable '1'
+	option modem_cfg '1_1'
+	option poll_interval '30'
+	option api_type 'serverchan'
+	option api_config '{"token":"","channel":"","noip":"0","openid":""}'
