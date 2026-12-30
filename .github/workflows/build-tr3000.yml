@@ -95,4 +95,4 @@ jobs:
         run: |
           gh release create "${{ steps.collect.outputs.tag }}" out/* \
             --title "Cudy TR3000 v1 114M ImmortalWrt 25.12" \
-            --notes "TR3000 v1 128M, fry2022 三分区 U-Boot maximum-114m 布局专用。精简旁路由版：QModem 短信转发 + DDNSTO，WiFi 驱动保留默认关闭。U-Boot 界面选 maximum-114m 后上传 sysupgrade.bin。不要刷官方 ubootmod .itb / 256M / 122M 固件。"
+            --notes "TR3000 v1 128M, fry2022 三分区 U-Boot maximum-114m 布局专用。精简旁路由版：QModem 短信转发 + DDNSTO，WiFi 默认开启开放 SSID Cudy-TR3000。U-Boot 界面选 maximum-114m 后上传 sysupgrade.bin。不要刷官方 ubootmod .itb / 256M / 122M 固件。"
