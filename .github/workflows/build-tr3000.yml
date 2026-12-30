@@ -53,15 +53,14 @@ jobs:
         run: |
           for p in luci luci-theme-bootstrap luci-app-qmodem-next qmodem \
                    sms-forwarder-next qmodem-smsd luci-app-ddnsto ddnsto \
-                   luci-app-ttyd kmod-usb-net-qmi-wwan \
+                   luci-app-ttyd kmod-mt7915e kmod-mt7981-firmware wpad-basic-mbedtls kmod-usb-net-qmi-wwan \
                    kmod-usb-net-cdc-mbim kmod-usb-serial-option; do
             grep -q "^CONFIG_PACKAGE_${p}=y" .config || {
               echo "ERROR: $p 未进入最终配置（feed/依赖问题），停编"; exit 1; }
             echo "OK: $p"
           done
           # 精简校验：这些包不许被依赖带回来
-          for p in zerotier luci-app-wechatpush kmod-mt7915e \
-                   kmod-mt7981-firmware wpad-openssl dnsmasq-full firewall4; do
+          for p in zerotier luci-app-wechatpush dnsmasq-full firewall4; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               echo "ERROR: $p 不应进入精简固件，停编核对依赖"; exit 1
             fi
@@ -96,4 +95,4 @@ jobs:
         run: |
           gh release create "${{ steps.collect.outputs.tag }}" out/* \
             --title "Cudy TR3000 v1 114M ImmortalWrt 25.12" \
-            --notes "TR3000 v1 128M, fry2022 三分区 U-Boot maximum-114m 布局专用。精简旁路由版：QModem 短信转发 + DDNSTO，无 WiFi。U-Boot 界面选 maximum-114m 后上传 sysupgrade.bin。不要刷官方 ubootmod .itb / 256M / 122M 固件。"
+            --notes "TR3000 v1 128M, fry2022 三分区 U-Boot maximum-114m 布局专用。精简旁路由版：QModem 短信转发 + DDNSTO，WiFi 驱动保留默认关闭。U-Boot 界面选 maximum-114m 后上传 sysupgrade.bin。不要刷官方 ubootmod .itb / 256M / 122M 固件。"

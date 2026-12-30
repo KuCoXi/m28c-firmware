@@ -1,7 +1,7 @@
 #!/bin/sh
 # Cudy TR3000 v1 首次启动默认：精简旁路由模式
 # 两个网口桥接成一台交换机，br-lan 固定 192.168.123.99/24，
-# 网关/DNS 指向级 192.168.123.1（M28C）；不发 DHCP、不做 NAT、无 WiFi。
+# 网关/DNS 指向级 192.168.123.1（M28C）；不发 DHCP、不做 NAT、WiFi 默认关。
 # 模组只收短信，Server酱转发微信。
 
 # 去掉无远程 apk 索引的编译期 feed，避免 apk update 404
@@ -40,7 +40,7 @@ if [ "$(uci -q get system.@system[0]._tr3000_init)" != "1" ]; then
 	uci -q delete dhcp.wan
 	uci -q set dhcp.odhcpd.maindhcp='0'
 
-	# WiFi 无驱动已去掉；若生成了 wireless 配置，兜底全部禁用
+	# WiFi 驱动保留，默认全部禁用（需要时 LuCI 里自己开）
 	for radio in $(uci -q show wireless 2>/dev/null | sed -n "s/^\(wireless\.[^.]*\)=wifi-device/\1/p"); do
 		uci -q set ${radio}.disabled='1'
 	done
