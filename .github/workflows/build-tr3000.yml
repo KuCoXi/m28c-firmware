@@ -29,6 +29,12 @@ jobs:
         run: |
           git clone --depth 1 -b openwrt-25.12 https://github.com/immortalwrt/immortalwrt.git openwrt
 
+      - name: Add MaoFan theme (huladabang/luci-theme-maofan, same as M28C)
+        run: |
+          git clone --depth 1 https://github.com/huladabang/luci-theme-maofan.git /tmp/maofan
+          mkdir -p openwrt/package/maofan
+          cp -r /tmp/maofan/packages/luci-theme-maofan /tmp/maofan/packages/luci-app-maofan /tmp/maofan/packages/maofan-data /tmp/maofan/packages/maofan-stun openwrt/package/maofan/
+          ls openwrt/package/maofan
       - name: diy-part1 (append feeds)
         run: bash tr3000/diy-part1.sh openwrt
 
@@ -51,7 +57,7 @@ jobs:
       - name: Verify key packages survived defconfig
         working-directory: openwrt
         run: |
-          for p in luci luci-theme-bootstrap luci-app-qmodem-next qmodem \
+          for p in luci-base luci-mod-admin-full luci-theme-maofan luci-app-maofan zerotier luci-app-zerotier luci-app-qmodem-next qmodem \
                    sms-forwarder-next qmodem-smsd quectel-CM-5G-M luci-app-ddnsto ddnsto \
                    luci-app-ttyd kmod-mt7915e kmod-mt7981-firmware wpad-basic-mbedtls kmod-usb-net-qmi-wwan \
                    kmod-usb-net-cdc-mbim kmod-usb-serial-option; do
@@ -60,7 +66,7 @@ jobs:
             echo "OK: $p"
           done
           # 精简校验：这些包不许被依赖带回来
-          for p in zerotier dnsmasq-full firewall4; do
+          for p in luci-theme-bootstrap luci-theme-argon luci-theme-material luci-theme-openwrt luci-theme-openwrt-2020 dnsmasq-full firewall4; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               echo "ERROR: $p 不应进入精简固件，停编核对依赖"; exit 1
             fi

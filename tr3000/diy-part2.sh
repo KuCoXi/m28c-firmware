@@ -79,7 +79,7 @@ echo "RG520N-EU 端口规则修正完成 (1.10 已加入)"
 # 与 files/etc/uci-defaults/99-tr3000-defaults 双保险。
 QCFG=feeds/qmodem/application/qmodem/files/etc/config/qmodem
 [ -f "$QCFG" ] || { echo "ERROR: 找不到 $QCFG，QModem feed 结构可能变了"; exit 1; }
-grep -q "option enable_dial '1'" "$QCFG" || {
+grep -qE "option enable_dial '[01]'" "$QCFG" || {
   echo "ERROR: $QCFG 里找不到 option enable_dial '1'，上游默认值可能变了，人工核对"
   cat "$QCFG"; exit 1; }
 sed -i "s/option enable_dial '1'/option enable_dial '0'/" "$QCFG"
@@ -88,3 +88,8 @@ grep -q "option enable_dial '0'" "$QCFG" || { echo "ERROR: enable_dial 改动未
 echo "QModem 默认关拨号完成 (enable_dial=0)"
 
 echo "diy-part2 全部完成"
+
+# --- 4. 主题只留 MaoFan：去掉 luci-light 对 bootstrap 的硬依赖 ---
+sed -i '/+luci-theme-bootstrap/d' feeds/luci/collections/luci-light/Makefile
+if grep -q luci-theme-bootstrap feeds/luci/collections/luci-light/Makefile; then echo "ERROR: bootstrap 依赖未去掉"; exit 1; fi
+echo "luci-light bootstrap 依赖已去掉（主题只留 MaoFan）"

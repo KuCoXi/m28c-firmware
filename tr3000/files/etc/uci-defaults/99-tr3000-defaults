@@ -54,9 +54,9 @@ if [ "$(uci -q get system.@system[0]._tr3000_init)" != "1" ]; then
 		uci -q set ${iface}.mode='ap'
 	done
 
-	# LuCI 中文 + bootstrap 主题
+	# LuCI 中文 + MaoFan 主题（唯一主题）
 	uci -q set luci.main.lang='zh_cn'
-	uci -q set luci.main.mediaurlbase='/luci-static/bootstrap'
+	uci -q set luci.main.mediaurlbase='/luci-static/maofan'
 
 	# QModem：模组只做管理/收短信，全局关拨号，关 PCIe 扫描，
 	# 不自动建蜂窝上网接口、不抢默认路由
