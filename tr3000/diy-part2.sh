@@ -1,6 +1,6 @@
 #!/bin/bash
 # diy-part2: feeds install 之后、make defconfig 之前执行
-# 1) maximum-114m 布局: DTS ubi reg 64M -> 114M, IMAGE_SIZE 同步
+# 1) mod-112m 布局: DTS ubi reg 64M -> 112M, IMAGE_SIZE 同步
 # Server酱转发用 sms-forwarder-next 内置，不克隆 wechatpush
 # 每处改动都做断言校验，匹配串不存在就报错退出，绝不静默不生效。
 set -e
@@ -9,23 +9,23 @@ cd "$1"  # immortalwrt 源码目录
 DTS=target/linux/mediatek/dts/mt7981b-cudy-tr3000-v1.dts
 MK=target/linux/mediatek/image/filogic.mk
 
-# --- 1a. DTS ubi reg: <0x5c0000 0x4000000> -> <0x5c0000 0x7200000> ---
-if grep -q 'reg = <0x5c0000 0x7200000>' "$DTS"; then
-  echo "DTS ubi reg 已是 114M，跳过"
+# --- 1a. DTS ubi reg: <0x5c0000 0x4000000> -> <0x5c0000 0x7000000> ---
+if grep -q 'reg = <0x5c0000 0x7000000>' "$DTS"; then
+  echo "DTS ubi reg 已是 112M，跳过"
 elif grep -q 'reg = <0x5c0000 0x4000000>' "$DTS"; then
-  sed -i 's/reg = <0x5c0000 0x4000000>/reg = <0x5c0000 0x7200000>/' "$DTS"
-  grep -q 'reg = <0x5c0000 0x7200000>' "$DTS" || { echo "ERROR: DTS ubi reg 改动未落地"; exit 1; }
-  echo "DTS ubi reg 已改为 <0x5c0000 0x7200000> (114M)"
+  sed -i 's/reg = <0x5c0000 0x4000000>/reg = <0x5c0000 0x7000000>/' "$DTS"
+  grep -q 'reg = <0x5c0000 0x7000000>' "$DTS" || { echo "ERROR: DTS ubi reg 改动未落地"; exit 1; }
+  echo "DTS ubi reg 已改为 <0x5c0000 0x7000000> (112M)"
 else
   echo "ERROR: $DTS 里找不到预期的 ubi reg 行，上游可能改了分区定义，人工核对后再编"
   grep -n 'ubi' "$DTS" || true
   exit 1
 fi
 
-# --- 1b. filogic.mk: cudy_tr3000-v1 的 IMAGE_SIZE 65536k -> 116736k ---
+# --- 1b. filogic.mk: cudy_tr3000-v1 的 IMAGE_SIZE 65536k -> 114688k ---
 # 只改 Device/cudy_tr3000-v1 段内那一行，避免误伤其他设备
-if awk '/^define Device\/cudy_tr3000-v1$/,/^endef$/' "$MK" | grep -q 'IMAGE_SIZE := 116736k'; then
-  echo "IMAGE_SIZE 已是 116736k，跳过"
+if awk '/^define Device\/cudy_tr3000-v1$/,/^endef$/' "$MK" | grep -q 'IMAGE_SIZE := 114688k'; then
+  echo "IMAGE_SIZE 已是 114688k，跳过"
 else
   awk '/^define Device\/cudy_tr3000-v1$/,/^endef$/' "$MK" | grep -q 'IMAGE_SIZE := 65536k' || {
     echo "ERROR: filogic.mk 的 cudy_tr3000-v1 段里找不到 IMAGE_SIZE := 65536k，人工核对"
@@ -38,13 +38,13 @@ import re, sys
 path = sys.argv[1]
 src = open(path).read()
 pat = re.compile(r'(define Device/cudy_tr3000-v1\n.*?IMAGE_SIZE := )65536k', re.S)
-new, n = pat.subn(r'\g<1>116736k', src, count=1)
+new, n = pat.subn(r'\g<1>114688k', src, count=1)
 assert n == 1, "IMAGE_SIZE 替换失败"
 open(path, 'w').write(new)
-print("IMAGE_SIZE 已改为 116736k (114M)")
+print("IMAGE_SIZE 已改为 114688k (112M)")
 PYEOF
 fi
-awk '/^define Device\/cudy_tr3000-v1$/,/^endef$/' "$MK" | grep -q 'IMAGE_SIZE := 116736k' || {
+awk '/^define Device\/cudy_tr3000-v1$/,/^endef$/' "$MK" | grep -q 'IMAGE_SIZE := 114688k' || {
   echo "ERROR: IMAGE_SIZE 改动未落地"; exit 1; }
 
 # --- 1c. 确认三卷结构未被破坏 (KERNEL_IN_UBI + sysupgrade-tar) ---

@@ -1,6 +1,6 @@
 name: Build TR3000 firmware
 
-# Cudy TR3000 v1 128M (fry2022 三分区 DHCP U-Boot, maximum-114m 布局)
+# Cudy TR3000 v1 128M (fry2022 三分区 DHCP U-Boot, mod-112m 布局)
 # ImmortalWrt 25.12 + QModem + DDNSTO + 全套 USB 模组驱动
 # 放在 KuCoXi/m28c-firmware 仓库时与 build-m28c.yml 并存，互不影响。
 
@@ -38,7 +38,7 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: diy-part2 (114M layout)
+      - name: diy-part2 (112M layout)
         run: bash tr3000/diy-part2.sh openwrt
 
       - name: Load config and files overlay
@@ -52,7 +52,7 @@ jobs:
         working-directory: openwrt
         run: |
           for p in luci luci-theme-bootstrap luci-app-qmodem-next qmodem \
-                   sms-forwarder-next qmodem-smsd luci-app-ddnsto ddnsto \
+                   sms-forwarder-next qmodem-smsd quectel-CM-5G-M luci-app-ddnsto ddnsto \
                    luci-app-ttyd kmod-mt7915e kmod-mt7981-firmware wpad-basic-mbedtls kmod-usb-net-qmi-wwan \
                    kmod-usb-net-cdc-mbim kmod-usb-serial-option; do
             grep -q "^CONFIG_PACKAGE_${p}=y" .config || {
@@ -60,7 +60,7 @@ jobs:
             echo "OK: $p"
           done
           # 精简校验：这些包不许被依赖带回来
-          for p in zerotier luci-app-wechatpush dnsmasq-full firewall4; do
+          for p in zerotier dnsmasq-full firewall4; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               echo "ERROR: $p 不应进入精简固件，停编核对依赖"; exit 1
             fi
@@ -94,5 +94,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ steps.collect.outputs.tag }}" out/* \
-            --title "Cudy TR3000 v1 114M ImmortalWrt 25.12" \
-            --notes "TR3000 v1 128M, fry2022 三分区 U-Boot maximum-114m 布局专用。精简旁路由版：QModem 短信转发 + DDNSTO，WiFi 默认开启开放 SSID Cudy-TR3000。U-Boot 界面选 maximum-114m 后上传 sysupgrade.bin。不要刷官方 ubootmod .itb / 256M / 122M 固件。"
+            --title "Cudy TR3000 v1 112M ImmortalWrt 25.12" \
+            --notes "TR3000 v1 128M, fry2022 三分区 U-Boot mod-112m 布局专用。精简旁路由版：QModem 短信转发 + DDNSTO，WiFi 默认开启开放 SSID Cudy-TR3000。U-Boot 界面选 mod-112m 后上传 sysupgrade.bin。不要刷官方 ubootmod .itb / 256M / 122M 固件。"
